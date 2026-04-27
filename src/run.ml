@@ -32,7 +32,7 @@ let print_runtime_help mappings =
 	print_endline ""
 
 let rec run_sdl renderer (automaton : Types.automaton) mappings positions =
-	Display.draw renderer automaton positions;
+	Display.draw renderer automaton positions mappings;
 	let key = Display.wait_key () in
 	begin match translate_key mappings key with
 	| None ->
@@ -51,5 +51,5 @@ let start automaton mappings =
 	let (_window, renderer) = Display.init () in
 	let positions = Display.compute_positions automaton in
 	print_runtime_help mappings;
-	Display.draw renderer automaton positions;
+	Display.draw renderer automaton positions mappings;
 	run_sdl renderer automaton mappings positions

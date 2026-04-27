@@ -19,6 +19,154 @@ let screen_h    = 800
 let node_radius = 22
 let level_gap   = 170
 let node_gap    = 65
+let side_panel_w = 320
+
+(* -------------------------------------------------------------------
+	 Mini rendu texte bitmap (5x7)
+	 Permet d'afficher les labels de transitions sans SDL_ttf.
+	 ------------------------------------------------------------------- *)
+
+let char_bitmap c =
+	match c with
+	| 'A' -> ["01110"; "10001"; "10001"; "11111"; "10001"; "10001"; "10001"]
+	| 'B' -> ["11110"; "10001"; "10001"; "11110"; "10001"; "10001"; "11110"]
+	| 'C' -> ["01111"; "10000"; "10000"; "10000"; "10000"; "10000"; "01111"]
+	| 'D' -> ["11110"; "10001"; "10001"; "10001"; "10001"; "10001"; "11110"]
+	| 'E' -> ["11111"; "10000"; "10000"; "11110"; "10000"; "10000"; "11111"]
+	| 'F' -> ["11111"; "10000"; "10000"; "11110"; "10000"; "10000"; "10000"]
+	| 'G' -> ["01111"; "10000"; "10000"; "10111"; "10001"; "10001"; "01110"]
+	| 'H' -> ["10001"; "10001"; "10001"; "11111"; "10001"; "10001"; "10001"]
+	| 'I' -> ["11111"; "00100"; "00100"; "00100"; "00100"; "00100"; "11111"]
+	| 'J' -> ["00001"; "00001"; "00001"; "00001"; "10001"; "10001"; "01110"]
+	| 'K' -> ["10001"; "10010"; "10100"; "11000"; "10100"; "10010"; "10001"]
+	| 'L' -> ["10000"; "10000"; "10000"; "10000"; "10000"; "10000"; "11111"]
+	| 'M' -> ["10001"; "11011"; "10101"; "10101"; "10001"; "10001"; "10001"]
+	| 'N' -> ["10001"; "11001"; "10101"; "10011"; "10001"; "10001"; "10001"]
+	| 'O' -> ["01110"; "10001"; "10001"; "10001"; "10001"; "10001"; "01110"]
+	| 'P' -> ["11110"; "10001"; "10001"; "11110"; "10000"; "10000"; "10000"]
+	| 'Q' -> ["01110"; "10001"; "10001"; "10001"; "10101"; "10010"; "01101"]
+	| 'R' -> ["11110"; "10001"; "10001"; "11110"; "10100"; "10010"; "10001"]
+	| 'S' -> ["01111"; "10000"; "10000"; "01110"; "00001"; "00001"; "11110"]
+	| 'T' -> ["11111"; "00100"; "00100"; "00100"; "00100"; "00100"; "00100"]
+	| 'U' -> ["10001"; "10001"; "10001"; "10001"; "10001"; "10001"; "01110"]
+	| 'V' -> ["10001"; "10001"; "10001"; "10001"; "10001"; "01010"; "00100"]
+	| 'W' -> ["10001"; "10001"; "10001"; "10101"; "10101"; "10101"; "01010"]
+	| 'X' -> ["10001"; "10001"; "01010"; "00100"; "01010"; "10001"; "10001"]
+	| 'Y' -> ["10001"; "10001"; "01010"; "00100"; "00100"; "00100"; "00100"]
+	| 'Z' -> ["11111"; "00001"; "00010"; "00100"; "01000"; "10000"; "11111"]
+	| '[' -> ["01110"; "01000"; "01000"; "01000"; "01000"; "01000"; "01110"]
+	| ']' -> ["01110"; "00010"; "00010"; "00010"; "00010"; "00010"; "01110"]
+	| '_' -> ["00000"; "00000"; "00000"; "00000"; "00000"; "00000"; "11111"]
+	| '-' -> ["00000"; "00000"; "00000"; "11111"; "00000"; "00000"; "00000"]
+	| '/' -> ["00001"; "00010"; "00010"; "00100"; "01000"; "01000"; "10000"]
+	| ':' -> ["00000"; "00100"; "00100"; "00000"; "00100"; "00100"; "00000"]
+	| '>' -> ["10000"; "01000"; "00100"; "00010"; "00100"; "01000"; "10000"]
+	| '0' -> ["01110"; "10001"; "10011"; "10101"; "11001"; "10001"; "01110"]
+	| '1' -> ["00100"; "01100"; "00100"; "00100"; "00100"; "00100"; "01110"]
+	| '2' -> ["01110"; "10001"; "00001"; "00010"; "00100"; "01000"; "11111"]
+	| '3' -> ["11110"; "00001"; "00001"; "01110"; "00001"; "00001"; "11110"]
+	| '4' -> ["00010"; "00110"; "01010"; "10010"; "11111"; "00010"; "00010"]
+	| '5' -> ["11111"; "10000"; "10000"; "11110"; "00001"; "00001"; "11110"]
+	| '6' -> ["01110"; "10000"; "10000"; "11110"; "10001"; "10001"; "01110"]
+	| '7' -> ["11111"; "00001"; "00010"; "00100"; "01000"; "01000"; "01000"]
+	| '8' -> ["01110"; "10001"; "10001"; "01110"; "10001"; "10001"; "01110"]
+	| '9' -> ["01110"; "10001"; "10001"; "01111"; "00001"; "00001"; "01110"]
+	| ' ' -> ["00000"; "00000"; "00000"; "00000"; "00000"; "00000"; "00000"]
+	| _   -> ["00000"; "01110"; "00010"; "00100"; "00100"; "00000"; "00100"]
+
+let draw_filled_rect renderer x y w h =
+	let rect = Tsdl.Sdl.Rect.create ~x ~y ~w ~h in
+	ok_or_exit (Tsdl.Sdl.render_fill_rect renderer (Some rect))
+
+let draw_char renderer x y scale ch =
+	let bmp = char_bitmap ch in
+	List.iteri
+		(fun row bits ->
+			String.iteri
+				(fun col bit ->
+					if bit = '1' then
+						draw_filled_rect renderer
+							(x + col * scale) (y + row * scale)
+							scale scale)
+				bits)
+		bmp
+
+let draw_text renderer x y scale text =
+	String.iteri
+		(fun i ch -> draw_char renderer (x + i * (6 * scale)) y scale ch)
+		text
+
+let draw_transition_label renderer x1 y1 x2 y2 raw_label =
+	let label = String.uppercase_ascii raw_label in
+	let text_scale = 2 in
+	let text_w = String.length label * 6 * text_scale in
+	let text_h = 7 * text_scale in
+	let mx = (x1 + x2) / 2 in
+	let my = (y1 + y2) / 2 in
+	let dx = float_of_int (x2 - x1) in
+	let dy = float_of_int (y2 - y1) in
+	let len = sqrt (dx *. dx +. dy *. dy) in
+	let (offx, offy) =
+		if len < 1.0 then (0, 0)
+		else
+			let nx = -.dy /. len in
+			let ny = dx /. len in
+			(int_of_float (nx *. 14.0), int_of_float (ny *. 14.0))
+	in
+	let tx = mx + offx - (text_w / 2) in
+	let ty = my + offy - (text_h / 2) in
+	(* fond du label pour rester lisible au-dessus des flèches *)
+	ok_or_exit (Tsdl.Sdl.set_render_draw_color renderer 20 20 30 255);
+	draw_filled_rect renderer (tx - 3) (ty - 2) (text_w + 6) (text_h + 4);
+	(* texte *)
+	ok_or_exit (Tsdl.Sdl.set_render_draw_color renderer 240 240 240 255);
+	draw_text renderer tx ty text_scale label
+
+let label_from_binding (mappings : Types.mapping list) (symbol : string) =
+	let keys =
+		List.fold_left
+			(fun acc (m : Types.mapping) ->
+				if m.symbol = symbol then m.key :: acc else acc)
+			[]
+			mappings
+	in
+	match List.rev keys with
+	| [] -> symbol
+	| [one] -> one
+	| many -> String.concat "/" many
+
+let draw_mappings_panel renderer (mappings : Types.mapping list) =
+	let panel_x = screen_w - side_panel_w in
+	(* fond du panneau latéral *)
+	ok_or_exit (Tsdl.Sdl.set_render_draw_color renderer 18 18 32 255);
+	draw_filled_rect renderer panel_x 0 side_panel_w screen_h;
+	(* séparateur vertical *)
+	ok_or_exit (Tsdl.Sdl.set_render_draw_color renderer 60 60 90 255);
+	draw_filled_rect renderer panel_x 0 2 screen_h;
+
+	(* titre *)
+	ok_or_exit (Tsdl.Sdl.set_render_draw_color renderer 230 230 255 255);
+	draw_text renderer (panel_x + 16) 18 2 "MAPPINGS";
+
+	(* contenu *)
+	let max_rows = (screen_h - 70) / 20 in
+	let rec draw_rows i rows =
+		match rows with
+		| [] -> ()
+		| _ when i >= max_rows ->
+			ok_or_exit (Tsdl.Sdl.set_render_draw_color renderer 190 190 210 255);
+			draw_text renderer (panel_x + 16) (screen_h - 24) 1 "..."
+		| (m : Types.mapping) :: rest ->
+			let line =
+				(String.uppercase_ascii m.key)
+				^ " -> "
+				^ (String.uppercase_ascii m.symbol)
+			in
+			ok_or_exit (Tsdl.Sdl.set_render_draw_color renderer 210 210 230 255);
+			draw_text renderer (panel_x + 16) (54 + i * 20) 1 line;
+			draw_rows (i + 1) rest
+	in
+	draw_rows 0 mappings
 
 (* -------------------------------------------------------------------
 	 Initialisation SDL — retourne (window, renderer)
@@ -26,7 +174,7 @@ let node_gap    = 65
 let init () =
 	ok_or_exit (Tsdl.Sdl.init Tsdl.Sdl.Init.video);
 	let window = ok_or_exit (Tsdl.Sdl.create_window
-		"ft_ality — automaton visualizer"
+		"ft_ality  automaton visualizer"
 		~x:Tsdl.Sdl.Window.pos_centered
 		~y:Tsdl.Sdl.Window.pos_centered
 		~w:screen_w ~h:screen_h
@@ -143,23 +291,25 @@ let draw_arrow renderer x1 y1 x2 y2 =
 (* -------------------------------------------------------------------
 	 Rendu complet d'une frame
 	 ------------------------------------------------------------------- *)
-let draw renderer (automaton : Types.automaton) positions =
+let draw renderer (automaton : Types.automaton) positions mappings =
 	(* Fond noir *)
 	set_color renderer renderer (10, 10, 20);
 	ok_or_exit (Tsdl.Sdl.render_clear renderer);
 
 	(* Arêtes *)
 	List.iter
-		(fun (src, _sym, dst) ->
+		(fun (src, sym, dst) ->
 			match Hashtbl.find_opt positions src,
 						Hashtbl.find_opt positions dst with
 			| Some (x1, y1), Some (x2, y2) ->
 					let is_active = src = automaton.Types.current in
+					let label = label_from_binding mappings sym in
 					if is_active then
 						set_color renderer renderer (80, 220, 100)  (* vert si actif *)
 					else
 						set_color renderer renderer (70, 70, 100);  (* gris sinon *)
-					draw_arrow renderer x1 y1 x2 y2
+					draw_arrow renderer x1 y1 x2 y2;
+					draw_transition_label renderer x1 y1 x2 y2 label
 			| _ -> ())
 		automaton.Types.transitions;
 
@@ -180,6 +330,9 @@ let draw renderer (automaton : Types.automaton) positions =
 			set_color renderer renderer (200, 200, 200);
 			draw_circle_outline renderer x y node_radius)
 		positions;
+
+	(* Panneau de légende des touches/symboles *)
+	draw_mappings_panel renderer mappings;
 
 	Tsdl.Sdl.render_present renderer
 
