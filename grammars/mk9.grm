@@ -1,0 +1,27 @@
+a:Left
+d:Right
+w:Up
+s:Down
+j:[FP]
+k:[FK]
+l:[BP]
+m:[BK]
+[FP]:Jab (Everyone)
+[BP]:Cross (Everyone)
+[FP],[BP]:Double Punch (Everyone)
+Left,[FP]:Blade Swipe (Baraka)
+Left,[BP]:Cross Swipe (Baraka)
+Down,[BP]:Blade Uppercut (Baraka)
+[FP],[BP],[FP]:Tarkatan Rush (Baraka)
+Down,Left,[FP]:Energy Ball (Sub-Zero)
+Down,Right,[FP]:Ice Ball (Sub-Zero)
+Down,Down,[BP]:Teleport (Scorpion)
+Left,[FP],[BP]:Spear (Scorpion)
+Down,Left,[FK]:Wind Kick (Fujin)
+Down,Down,[FK]:Sky Wakka (Fujin)
+Down,Right,[FP]:Fireball (Raiden)
+Down,Left,[FP]:Fan Throw (Kitana)
+Down,Right,[FK]:Scissor Kick (Sonya)
+Down,Left,[FP]:Gotcha Grab (Jax)
+Down,Down,Right,[FK]:Superman (Raiden)
+Up,Up,[FK]:Bicycle Kick (Liu Kang)
