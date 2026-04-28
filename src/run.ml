@@ -33,18 +33,22 @@ let print_runtime_help mappings =
 
 let rec run_sdl renderer (automaton : Types.automaton) mappings positions =
 	Display.draw renderer automaton positions mappings;
-	let key = Display.wait_key () in
-	begin match translate_key mappings key with
-	| None ->
-		(* Touche non mappée : on ignore sans casser la boucle. *)
-		run_sdl renderer automaton mappings positions
-	| Some symbol ->
-		print_endline ("⌨️  " ^ key ^ "  ->  " ^ symbol);
-		let automaton' = Automaton.step automaton symbol in
-		let moves = Automaton.get_moves automaton' in
-		if moves <> [] then
-			print_moves moves;
-		run_sdl renderer automaton' mappings positions
+	begin match Display.wait_key_or_timeout Config.reset_delay_ms with
+	| Display.Timeout ->
+		run_sdl renderer (Automaton.reset automaton) mappings positions
+	| Display.Key key ->
+		begin match translate_key mappings key with
+		| None ->
+			(* Touche non mappée : on ignore sans casser la boucle. *)
+			run_sdl renderer automaton mappings positions
+		| Some symbol ->
+			print_endline ("⌨️  " ^ key ^ "  ->  " ^ symbol);
+			let automaton' = Automaton.step automaton symbol in
+			let moves = Automaton.get_moves automaton' in
+			if moves <> [] then
+				print_moves moves;
+			run_sdl renderer automaton' mappings positions
+		end
 	end
 
 let start automaton mappings =

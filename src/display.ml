@@ -341,18 +341,19 @@ let draw renderer (automaton : Types.automaton) positions mappings =
 	 ------------------------------------------------------------------- *)
 let event = Tsdl.Sdl.Event.create ()
 
-let rec wait_key () =
-	match Tsdl.Sdl.wait_event (Some event) with
-	| Error _ -> wait_key ()
-	| Ok () ->
+type key_event = Key of string | Timeout
+
+let rec wait_key_or_timeout timeout_ms =
+	if not (Tsdl.Sdl.wait_event_timeout (Some event) timeout_ms) then Timeout
+	else
 		begin match Tsdl.Sdl.Event.(enum (get event typ)) with
 		| `Key_down ->
 				let scancode = Tsdl.Sdl.Event.(get event keyboard_scancode) in
 				let name = Tsdl.Sdl.get_scancode_name scancode in
-				String.lowercase_ascii name
+				Key (String.lowercase_ascii name)
 		| `Quit ->
 				Tsdl.Sdl.quit ();
 				exit 0
 		| _ ->
-				wait_key ()
+				wait_key_or_timeout timeout_ms
 		end
