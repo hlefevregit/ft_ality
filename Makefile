@@ -3,7 +3,8 @@ SRCDIR   = src
 OCAMLOPT = ocamlfind ocamlopt
 PACKAGES = tsdl
 
-OBJS = $(SRCDIR)/types.cmx      \
+OBJS = $(SRCDIR)/config.cmx     \
+       $(SRCDIR)/types.cmx      \
        $(SRCDIR)/automaton.cmx  \
        $(SRCDIR)/parser.cmx     \
        $(SRCDIR)/display.cmx    \

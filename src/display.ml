@@ -341,18 +341,29 @@ let draw renderer (automaton : Types.automaton) positions mappings =
 	 ------------------------------------------------------------------- *)
 let event = Tsdl.Sdl.Event.create ()
 
-let rec wait_key () =
-	match Tsdl.Sdl.wait_event (Some event) with
-	| Error _ -> wait_key ()
-	| Ok () ->
+type key_event = Key of string | Timeout
+
+let ticks () = Int32.to_int (Tsdl.Sdl.get_ticks ())
+
+(* Returns an absolute deadline `ms` milliseconds from now. *)
+let make_deadline ms = ticks () + ms
+
+(* Waits for a Key_down event until the absolute deadline.
+   Non-keyboard SDL events (mouse, resize, …) loop without resetting the
+   deadline, so only a real key press can extend the timer. *)
+let rec wait_until_deadline deadline =
+	let remaining = deadline - ticks () in
+	if remaining <= 0 then Timeout
+	else if not (Tsdl.Sdl.wait_event_timeout (Some event) remaining) then Timeout
+	else
 		begin match Tsdl.Sdl.Event.(enum (get event typ)) with
 		| `Key_down ->
 				let scancode = Tsdl.Sdl.Event.(get event keyboard_scancode) in
 				let name = Tsdl.Sdl.get_scancode_name scancode in
-				String.lowercase_ascii name
+				Key (String.lowercase_ascii name)
 		| `Quit ->
 				Tsdl.Sdl.quit ();
 				exit 0
 		| _ ->
-				wait_key ()
+				wait_until_deadline deadline  (* remaining time shrinks naturally *)
 		end
