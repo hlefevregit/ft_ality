@@ -31,23 +31,27 @@ let print_runtime_help mappings =
 	print_endline ("Mappings actifs: " ^ string_of_int (List.length mappings));
 	print_endline ""
 
-let rec run_sdl renderer (automaton : Types.automaton) mappings positions =
+let rec run_sdl renderer (automaton : Types.automaton) mappings positions deadline =
 	Display.draw renderer automaton positions mappings;
-	begin match Display.wait_key_or_timeout Config.reset_delay_ms with
+	begin match Display.wait_until_deadline deadline with
 	| Display.Timeout ->
+		(* Inactivity window elapsed: reset and start a fresh deadline. *)
 		run_sdl renderer (Automaton.reset automaton) mappings positions
+			(Display.make_deadline Config.reset_delay_ms)
 	| Display.Key key ->
 		begin match translate_key mappings key with
 		| None ->
-			(* Touche non mappée : on ignore sans casser la boucle. *)
-			run_sdl renderer automaton mappings positions
+			(* Unmapped key: leave deadline unchanged so the timer keeps running. *)
+			run_sdl renderer automaton mappings positions deadline
 		| Some symbol ->
+			(* Mapped key: advance the automaton and reset the deadline. *)
 			print_endline ("⌨️  " ^ key ^ "  ->  " ^ symbol);
 			let automaton' = Automaton.step automaton symbol in
 			let moves = Automaton.get_moves automaton' in
 			if moves <> [] then
 				print_moves moves;
 			run_sdl renderer automaton' mappings positions
+				(Display.make_deadline Config.reset_delay_ms)
 		end
 	end
 
@@ -57,3 +61,4 @@ let start automaton mappings =
 	print_runtime_help mappings;
 	Display.draw renderer automaton positions mappings;
 	run_sdl renderer automaton mappings positions
+		(Display.make_deadline Config.reset_delay_ms)

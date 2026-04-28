@@ -343,8 +343,18 @@ let event = Tsdl.Sdl.Event.create ()
 
 type key_event = Key of string | Timeout
 
-let rec wait_key_or_timeout timeout_ms =
-	if not (Tsdl.Sdl.wait_event_timeout (Some event) timeout_ms) then Timeout
+let ticks () = Int32.to_int (Tsdl.Sdl.get_ticks ())
+
+(* Returns an absolute deadline `ms` milliseconds from now. *)
+let make_deadline ms = ticks () + ms
+
+(* Waits for a Key_down event until the absolute deadline.
+   Non-keyboard SDL events (mouse, resize, …) loop without resetting the
+   deadline, so only a real key press can extend the timer. *)
+let rec wait_until_deadline deadline =
+	let remaining = deadline - ticks () in
+	if remaining <= 0 then Timeout
+	else if not (Tsdl.Sdl.wait_event_timeout (Some event) remaining) then Timeout
 	else
 		begin match Tsdl.Sdl.Event.(enum (get event typ)) with
 		| `Key_down ->
@@ -355,5 +365,5 @@ let rec wait_key_or_timeout timeout_ms =
 				Tsdl.Sdl.quit ();
 				exit 0
 		| _ ->
-				wait_key_or_timeout timeout_ms
+				wait_until_deadline deadline  (* remaining time shrinks naturally *)
 		end
